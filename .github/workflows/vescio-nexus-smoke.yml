@@ -1,0 +1,58 @@
+name: Vescio Nexus E2E Smoke Suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Optional target Base URL (leave empty to test against local Vite dev server)'
+        required: false
+        type: string
+  push:
+    branches:
+      - main
+
+jobs:
+  e2e-smoke:
+    name: Playwright Full-Scope Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Production build check
+        run: npm run build
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Vescio Nexus E2E Smoke Suite
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url || secrets.BASE_URL || '' }}
+          TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
+          TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
+        run: npx playwright test
+
+      - name: Upload Playwright Report & Failure Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vescio-nexus-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
